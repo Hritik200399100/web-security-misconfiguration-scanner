@@ -1,9 +1,12 @@
 import unittest
+import json
+import tempfile
+from pathlib import Path
 from unittest.mock import Mock
 
 import requests
 
-from scanner import _check_headers, _check_cookies, render_html, validate_target
+from scanner import _check_headers, _check_cookies, render_html, validate_target, write_reports
 
 
 class ScannerTests(unittest.TestCase):
@@ -64,6 +67,26 @@ class ScannerTests(unittest.TestCase):
         results, findings = _check_cookies(response, True)
         self.assertEqual(results[0]["status"], "WARN")
         self.assertTrue(findings)
+
+
+    def test_write_reports_creates_pdf_and_history(self):
+        report = {
+            "version": "3.0", "generated_at": "2026-01-01T00:00:00+00:00",
+            "requested_url": "https://example.com", "final_url": "https://example.com/",
+            "http_status": 200, "https": True, "redirect_count": 0,
+            "security_headers": [], "cookies": [], "certificate": None, "findings": [],
+            "summary": {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Info": 0},
+            "notes": ["Test report"],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            json_path, html_path, pdf_path = write_reports(report, Path(directory))
+            self.assertTrue(json_path.exists())
+            self.assertTrue(html_path.exists())
+            self.assertTrue(pdf_path.exists())
+            history_path = Path(directory) / "history.jsonl"
+            self.assertTrue(history_path.exists())
+            record = json.loads(history_path.read_text(encoding="utf-8").splitlines()[0])
+            self.assertEqual(record["requested_url"], "https://example.com")
 
     def test_html_report_escapes_untrusted_values(self):
         report = {
