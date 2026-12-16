@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 import requests
 from requests.exceptions import RequestException
 
-USER_AGENT = "WebSecurityMisconfigurationScanner/4.2 (authorized defensive assessment)"
+USER_AGENT = "WebSecurityMisconfigurationScanner/4.3 (authorized defensive assessment)"
 HEADER_GUIDANCE = {
     "Content-Security-Policy": ("High", "Define a restrictive policy; avoid unsafe-inline and unsafe-eval where feasible."),
     "Strict-Transport-Security": ("Medium", "For HTTPS, set a suitable max-age; consider includeSubDomains only after reviewing all subdomains."),
@@ -161,7 +161,7 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     response.close()
     return {
         "scanner": "Web Security Misconfiguration Scanner",
-        "version": "4.2",
+        "version": "4.3",
         "scan_id": scan_id,
         "duration_seconds": round(time.perf_counter() - scan_started, 3),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -232,81 +232,152 @@ th{{background:#eef2f6}}.muted{{color:#536273}}.badge{{font-weight:700;padding:.
 
 
 def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
-    """Create a readable PDF report using ReportLab Platypus."""
+    """Create a polished PDF with a spacious cover and readable technical tables."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether, PageBreak
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
 
+    navy = colors.HexColor("#183153")
+    blue = colors.HexColor("#2563eb")
+    pale = colors.HexColor("#eef3f9")
+    border = colors.HexColor("#cbd5e1")
+    severity_colors = {
+        "Critical": colors.HexColor("#b91c1c"), "High": colors.HexColor("#c2410c"),
+        "Medium": colors.HexColor("#a16207"), "Low": colors.HexColor("#1d4ed8"),
+        "Info": colors.HexColor("#475569"),
+    }
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="SmallCell", parent=styles["BodyText"], fontSize=7, leading=8))
+    styles.add(ParagraphStyle(name="V43CoverTitle", parent=styles["Title"], fontSize=25,
+                              leading=31, textColor=navy, alignment=1, spaceAfter=8))
+    styles.add(ParagraphStyle(name="V43Subtitle", parent=styles["Normal"], fontSize=11,
+                              leading=16, textColor=colors.HexColor("#64748b"), alignment=1))
+    styles.add(ParagraphStyle(name="V43Cell", parent=styles["BodyText"], fontSize=8,
+                              leading=10, wordWrap="CJK"))
+    styles.add(ParagraphStyle(name="V43Meta", parent=styles["BodyText"], fontSize=9,
+                              leading=12, wordWrap="CJK"))
     story = [
-        Paragraph("WEB SECURITY", styles["Heading2"]),
-        Paragraph("Misconfiguration Assessment", styles["Title"]),
-        Paragraph("Professional security configuration report", styles["Normal"]),
-        Paragraph("Version " + xml_escape(str(report["version"])) + " | Scan ID: " + xml_escape(str(report.get("scan_id", "N/A"))), styles["Normal"]),
-        Paragraph("Generated: " + xml_escape(str(report["generated_at"])) + " | Duration: " + xml_escape(str(report.get("duration_seconds", "N/A"))) + " seconds", styles["Normal"]),
-        Spacer(1, 4 * mm),
-        Paragraph("<b>Requested URL:</b> " + xml_escape(str(report["requested_url"])), styles["BodyText"]),
-        Paragraph("<b>Final URL:</b> " + xml_escape(str(report["final_url"])), styles["BodyText"]),
-        Paragraph("<b>HTTP status:</b> " + str(report["http_status"]) + " | <b>HTTPS:</b> " + str(report["https"]), styles["BodyText"]),
-        Paragraph("Finding summary", styles["Heading2"]),
+        Spacer(1, 15*mm),
+        Paragraph("WEB SECURITY ASSESSMENT", ParagraphStyle(
+            name="V43Eyebrow", parent=styles["Heading2"], textColor=blue, alignment=1, fontSize=11)),
+        Spacer(1, 5*mm),
+        Paragraph("Misconfiguration<br/>Assessment", styles["V43CoverTitle"]),
+        Paragraph("Security configuration review", styles["V43Subtitle"]),
+        Spacer(1, 14*mm),
     ]
-    summary_rows = [["Severity", "Count"]] + [[k, str(v)] for k, v in report["summary"].items()]
-    summary_table = Table(summary_rows, colWidths=[40 * mm, 25 * mm])
-    summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
-    story.extend([summary_table, Paragraph("Executive interpretation", styles["Heading2"]), Paragraph(xml_escape(risk_interpretation(report)), styles["BodyText"]), PageBreak(), Paragraph("Assessment details", styles["Heading1"]), Paragraph("Findings and remediation", styles["Heading2"])])
-    rows = [["Severity", "Finding", "Evidence", "Recommendation"]]
+    meta_rows = [
+        [Paragraph("<b>SCAN ID</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("scan_id", "N/A"))), styles["V43Cell"]),
+         Paragraph("<b>VERSION</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("version", "N/A"))), styles["V43Cell"])],
+        [Paragraph("<b>GENERATED</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("generated_at", "N/A"))), styles["V43Cell"]),
+         Paragraph("<b>DURATION</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("duration_seconds", "N/A"))) + " sec", styles["V43Cell"])],
+        [Paragraph("<b>TARGET</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("requested_url", "N/A"))), styles["V43Cell"]),
+         Paragraph("<b>HTTP</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("http_status", "N/A"))), styles["V43Cell"])],
+    ]
+    meta = Table(meta_rows, colWidths=[25*mm, 75*mm, 20*mm, 45*mm])
+    meta.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(0,-1),pale), ("BACKGROUND",(2,0),(2,-1),pale),
+        ("GRID",(0,0),(-1,-1),0.5,border), ("VALIGN",(0,0),(-1,-1),"MIDDLE"),
+        ("LEFTPADDING",(0,0),(-1,-1),7), ("RIGHTPADDING",(0,0),(-1,-1),7),
+        ("TOPPADDING",(0,0),(-1,-1),8), ("BOTTOMPADDING",(0,0),(-1,-1),8),
+    ]))
+    story.extend([meta, Spacer(1, 12*mm), Paragraph("Risk overview", styles["Heading2"])])
+    levels = ["Critical", "High", "Medium", "Low", "Info"]
+    risk_cells = [[Paragraph("<b>"+level.upper()+"</b><br/><font size='16'>"+
+                             str(report["summary"].get(level, 0))+"</font>",
+                             ParagraphStyle(name="V43Risk"+level, parent=styles["V43Meta"],
+                                            textColor=colors.white, alignment=1, leading=19))
+                   for level in levels]]
+    risk = Table(risk_cells, colWidths=[36*mm]*5, rowHeights=[22*mm])
+    risk_commands = [("VALIGN",(0,0),(-1,-1),"MIDDLE"),("BOX",(0,0),(-1,-1),0.5,colors.white)]
+    for idx, level in enumerate(levels):
+        risk_commands.append(("BACKGROUND",(idx,0),(idx,0),severity_colors[level]))
+    risk.setStyle(TableStyle(risk_commands))
+    story.extend([risk, Spacer(1, 10*mm), Paragraph("Executive interpretation", styles["Heading2"]),
+                  Paragraph(xml_escape(risk_interpretation(report)), styles["V43Meta"]),
+                  Spacer(1, 8*mm),
+                  Paragraph("<b>Scope:</b> One HTTP request, selected response headers and cookies, and TLS certificate metadata where available.", styles["V43Cell"]),
+                  Spacer(1, 3*mm),
+                  Paragraph("Authorized defensive assessment only. Findings are heuristic and require manual validation.", styles["V43Cell"]),
+                  PageBreak(),
+                  Paragraph("Assessment details", styles["Heading1"]),
+                  Paragraph("Findings and remediation", styles["Heading2"])])
+    findings = [["Severity", "Finding", "Evidence", "Recommendation"]]
     for item in report["findings"]:
-        rows.append([Paragraph(xml_escape(str(item[k])), styles["SmallCell"]) for k in ("severity","title","evidence","recommendation")])
-    if len(rows) == 1:
-        rows.append(["Info", "No findings", "", "No findings from these checks."])
-    table = Table(rows, colWidths=[20*mm, 42*mm, 48*mm, 65*mm], repeatRows=1)
-    finding_style = [("BACKGROUND",(0,0),(-1,0),colors.HexColor("#203653")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.4,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),5)]
-    severity_colors = {"Critical": "#b91c1c", "High": "#c2410c", "Medium": "#a16207", "Low": "#1d4ed8", "Info": "#475569"}
-    for row_index, finding in enumerate(report["findings"], start=1):
-        finding_style.append(("TEXTCOLOR",(0,row_index),(0,row_index),colors.HexColor(severity_colors[finding["severity"]])))
-    table.setStyle(TableStyle(finding_style))
-    story.extend([table, Paragraph("Security headers", styles["Heading2"])])
-    header_rows = [["Header","Status","Observed value"]]
+        findings.append([
+            Paragraph("<b>"+xml_escape(str(item["severity"]))+"</b>", styles["V43Cell"]),
+            Paragraph(xml_escape(str(item["title"])), styles["V43Cell"]),
+            Paragraph(xml_escape(str(item["evidence"])), styles["V43Cell"]),
+            Paragraph(xml_escape(str(item["recommendation"])), styles["V43Cell"]),
+        ])
+    if len(findings) == 1:
+        findings.append(["Info", "No findings", "", "No findings from these checks."])
+    finding_table = Table(findings, colWidths=[20*mm, 42*mm, 43*mm, 65*mm], repeatRows=1)
+    finding_style = [
+        ("BACKGROUND",(0,0),(-1,0),navy), ("TEXTCOLOR",(0,0),(-1,0),colors.white),
+        ("GRID",(0,0),(-1,-1),0.4,border), ("VALIGN",(0,0),(-1,-1),"TOP"),
+        ("LEFTPADDING",(0,0),(-1,-1),5), ("RIGHTPADDING",(0,0),(-1,-1),5),
+        ("TOPPADDING",(0,0),(-1,-1),6), ("BOTTOMPADDING",(0,0),(-1,-1),6),
+    ]
+    for idx, item in enumerate(report["findings"], start=1):
+        finding_style.append(("TEXTCOLOR",(0,idx),(0,idx),severity_colors[item["severity"]]))
+    finding_table.setStyle(TableStyle(finding_style))
+    story.extend([finding_table, Spacer(1,5*mm), Paragraph("Security headers", styles["Heading2"])])
+    header_rows = [["Header","Status","Observed value","Recommendation"]]
     for item in report["security_headers"]:
-        header_rows.append([Paragraph(xml_escape(str(item[k])), styles["SmallCell"]) for k in ("name","status","value")])
-    header_table = Table(header_rows, colWidths=[50*mm, 22*mm, 103*mm], repeatRows=1)
-    header_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)]))
-    story.extend([header_table, Paragraph("Cookies (values omitted)", styles["Heading2"])])
+        header_rows.append([Paragraph(xml_escape(str(item[k])), styles["V43Cell"])
+                            for k in ("name","status","value","recommendation")])
+    header_table = Table(header_rows, colWidths=[40*mm,18*mm,42*mm,68*mm], repeatRows=1)
+    header_table.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,0),pale), ("GRID",(0,0),(-1,-1),0.4,border),
+        ("VALIGN",(0,0),(-1,-1),"TOP"), ("PADDING",(0,0),(-1,-1),5),
+    ]))
+    story.extend([header_table, Spacer(1,5*mm), Paragraph("Cookies (values omitted)", styles["Heading2"])])
     cookie_rows = [["Name","Secure","HttpOnly","SameSite","Status"]]
     for item in report["cookies"]:
-        cookie_rows.append([xml_escape(str(item["name"])), str(item["flags"]["Secure"]), str(item["flags"]["HttpOnly"]), xml_escape(str(item["flags"]["SameSite"])), item["status"]])
+        cookie_rows.append([Paragraph(xml_escape(str(item["name"])),styles["V43Cell"]),
+                            str(item["flags"]["Secure"]),str(item["flags"]["HttpOnly"]),
+                            xml_escape(str(item["flags"]["SameSite"])),item["status"]])
     if len(cookie_rows) == 1:
         cookie_rows.append(["No cookies observed","","","",""])
     cookie_table = Table(cookie_rows, colWidths=[42*mm,25*mm,25*mm,35*mm,25*mm], repeatRows=1)
-    cookie_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
-    certificate_text = xml_escape(json.dumps(report.get("certificate"), indent=2))
-    tls_section = KeepTogether([
-        Paragraph("TLS certificate", styles["Heading2"]),
-        Paragraph(certificate_text, styles["Code"]),
-    ])
-    certificate = report.get("certificate") or {}
-    tls_status = "Verified" if certificate.get("verified") else ("Not applicable" if not report["https"] else "Inspection failed")
-    tls_rows = [["TLS STATUS", tls_status, "PROTOCOL", certificate.get("protocol", "Unavailable")],
-                ["CERTIFICATE EXPIRY", certificate.get("not_after", "Unavailable"), "DAYS REMAINING", str(certificate.get("days_until_expiry", "N/A"))]]
-    tls_table = Table(tls_rows, colWidths=[32*mm, 58*mm, 30*mm, 58*mm])
-    tls_table.setStyle(TableStyle([("BACKGROUND",(0,0),(0,-1),colors.HexColor("#eef2f7")),("BACKGROUND",(2,0),(2,-1),colors.HexColor("#eef2f7")),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),6)]))
-    story.extend([cookie_table, Paragraph("TLS certificate status", styles["Heading2"]), tls_table, Paragraph("Notes", styles["Heading2"])])
-    story.extend(Paragraph(xml_escape(str(note)), styles["BodyText"]) for note in report["notes"])
-    story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.", styles["Italic"]))
-    pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    def add_page_footer(canvas, document):
+    cookie_table.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(-1,0),pale), ("GRID",(0,0),(-1,-1),0.4,border),
+        ("VALIGN",(0,0),(-1,-1),"TOP"), ("PADDING",(0,0),(-1,-1),5),
+    ]))
+    cert = report.get("certificate") or {}
+    tls_status = "Verified" if cert.get("verified") else ("Not applicable" if not report["https"] else "Inspection failed")
+    tls_rows = [
+        [Paragraph("<b>TLS status</b>",styles["V43Cell"]), Paragraph(xml_escape(tls_status),styles["V43Cell"])],
+        [Paragraph("<b>Protocol</b>",styles["V43Cell"]), Paragraph(xml_escape(str(cert.get("protocol","Unavailable"))),styles["V43Cell"])],
+        [Paragraph("<b>Certificate expiry</b>",styles["V43Cell"]), Paragraph(xml_escape(str(cert.get("not_after","Unavailable"))),styles["V43Cell"])],
+        [Paragraph("<b>Days remaining</b>",styles["V43Cell"]), Paragraph(xml_escape(str(cert.get("days_until_expiry","N/A"))),styles["V43Cell"])],
+    ]
+    tls_table = Table(tls_rows, colWidths=[42*mm,138*mm])
+    tls_table.setStyle(TableStyle([
+        ("BACKGROUND",(0,0),(0,-1),pale), ("GRID",(0,0),(-1,-1),0.4,border),
+        ("VALIGN",(0,0),(-1,-1),"MIDDLE"), ("LEFTPADDING",(0,0),(-1,-1),7),
+        ("RIGHTPADDING",(0,0),(-1,-1),7), ("TOPPADDING",(0,0),(-1,-1),6),
+        ("BOTTOMPADDING",(0,0),(-1,-1),6),
+    ]))
+    story.extend([Spacer(1,5*mm), KeepTogether([Paragraph("TLS certificate status",styles["Heading2"]),tls_table])])
+    if cert.get("error"):
+        story.append(Paragraph("Inspection detail: "+xml_escape(str(cert["error"])),styles["V43Cell"]))
+    story.extend([Spacer(1,5*mm), Paragraph("Assessment notes and limitations",styles["Heading2"])])
+    story.extend(Paragraph(xml_escape(str(note)),styles["V43Cell"]) for note in report["notes"])
+    story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.",styles["Italic"]))
+    def footer(canvas, document):
         canvas.saveState()
-        canvas.setStrokeColor(colors.HexColor("#cbd5e1"))
-        canvas.line(15*mm, 12*mm, A4[0]-15*mm, 12*mm)
-        canvas.setFont("Helvetica", 8)
+        canvas.setStrokeColor(border)
+        canvas.line(15*mm,12*mm,A4[0]-15*mm,12*mm)
+        canvas.setFont("Helvetica",8)
         canvas.setFillColor(colors.HexColor("#64748b"))
-        canvas.drawString(15*mm, 8*mm, "Web Security Misconfiguration Scanner | Authorized assessment")
-        canvas.drawRightString(A4[0]-15*mm, 8*mm, f"Page {document.page}")
+        canvas.drawString(15*mm,8*mm,"Web Security Misconfiguration Scanner v4.3 | Authorized assessment")
+        canvas.drawRightString(A4[0]-15*mm,8*mm,f"Page {document.page}")
         canvas.restoreState()
-    SimpleDocTemplate(str(pdf_path), pagesize=A4, rightMargin=12*mm, leftMargin=12*mm, topMargin=15*mm, bottomMargin=19*mm).build(story, onFirstPage=add_page_footer, onLaterPages=add_page_footer)
+    pdf_path.parent.mkdir(parents=True,exist_ok=True)
+    SimpleDocTemplate(str(pdf_path),pagesize=A4,rightMargin=15*mm,leftMargin=15*mm,
+                      topMargin=15*mm,bottomMargin=19*mm).build(story,onFirstPage=footer,onLaterPages=footer)
     return pdf_path
 
 
