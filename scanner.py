@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 import requests
 from requests.exceptions import RequestException
 
-USER_AGENT = "WebSecurityMisconfigurationScanner/4.1 (authorized defensive assessment)"
+USER_AGENT = "WebSecurityMisconfigurationScanner/4.2 (authorized defensive assessment)"
 HEADER_GUIDANCE = {
     "Content-Security-Policy": ("High", "Define a restrictive policy; avoid unsafe-inline and unsafe-eval where feasible."),
     "Strict-Transport-Security": ("Medium", "For HTTPS, set a suitable max-age; consider includeSubDomains only after reviewing all subdomains."),
@@ -161,7 +161,7 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     response.close()
     return {
         "scanner": "Web Security Misconfiguration Scanner",
-        "version": "4.1",
+        "version": "4.2",
         "scan_id": scan_id,
         "duration_seconds": round(time.perf_counter() - scan_started, 3),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -237,7 +237,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether, PageBreak
 
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="SmallCell", parent=styles["BodyText"], fontSize=7, leading=8))
@@ -256,14 +256,18 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     summary_rows = [["Severity", "Count"]] + [[k, str(v)] for k, v in report["summary"].items()]
     summary_table = Table(summary_rows, colWidths=[40 * mm, 25 * mm])
     summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
-    story.extend([summary_table, Paragraph("Executive interpretation", styles["Heading2"]), Paragraph(xml_escape(risk_interpretation(report)), styles["BodyText"]), Paragraph("Findings and remediation", styles["Heading2"])])
+    story.extend([summary_table, Paragraph("Executive interpretation", styles["Heading2"]), Paragraph(xml_escape(risk_interpretation(report)), styles["BodyText"]), PageBreak(), Paragraph("Assessment details", styles["Heading1"]), Paragraph("Findings and remediation", styles["Heading2"])])
     rows = [["Severity", "Finding", "Evidence", "Recommendation"]]
     for item in report["findings"]:
         rows.append([Paragraph(xml_escape(str(item[k])), styles["SmallCell"]) for k in ("severity","title","evidence","recommendation")])
     if len(rows) == 1:
         rows.append(["Info", "No findings", "", "No findings from these checks."])
     table = Table(rows, colWidths=[20*mm, 42*mm, 48*mm, 65*mm], repeatRows=1)
-    table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)]))
+    finding_style = [("BACKGROUND",(0,0),(-1,0),colors.HexColor("#203653")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("GRID",(0,0),(-1,-1),0.4,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),5)]
+    severity_colors = {"Critical": "#b91c1c", "High": "#c2410c", "Medium": "#a16207", "Low": "#1d4ed8", "Info": "#475569"}
+    for row_index, finding in enumerate(report["findings"], start=1):
+        finding_style.append(("TEXTCOLOR",(0,row_index),(0,row_index),colors.HexColor(severity_colors[finding["severity"]])))
+    table.setStyle(TableStyle(finding_style))
     story.extend([table, Paragraph("Security headers", styles["Heading2"])])
     header_rows = [["Header","Status","Observed value"]]
     for item in report["security_headers"]:
@@ -283,7 +287,13 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         Paragraph("TLS certificate", styles["Heading2"]),
         Paragraph(certificate_text, styles["Code"]),
     ])
-    story.extend([cookie_table, tls_section, Paragraph("Notes", styles["Heading2"])])
+    certificate = report.get("certificate") or {}
+    tls_status = "Verified" if certificate.get("verified") else ("Not applicable" if not report["https"] else "Inspection failed")
+    tls_rows = [["TLS STATUS", tls_status, "PROTOCOL", certificate.get("protocol", "Unavailable")],
+                ["CERTIFICATE EXPIRY", certificate.get("not_after", "Unavailable"), "DAYS REMAINING", str(certificate.get("days_until_expiry", "N/A"))]]
+    tls_table = Table(tls_rows, colWidths=[32*mm, 58*mm, 30*mm, 58*mm])
+    tls_table.setStyle(TableStyle([("BACKGROUND",(0,0),(0,-1),colors.HexColor("#eef2f7")),("BACKGROUND",(2,0),(2,-1),colors.HexColor("#eef2f7")),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),6)]))
+    story.extend([cookie_table, Paragraph("TLS certificate status", styles["Heading2"]), tls_table, Paragraph("Notes", styles["Heading2")])
     story.extend(Paragraph(xml_escape(str(note)), styles["BodyText"]) for note in report["notes"])
     story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.", styles["Italic"]))
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
