@@ -1,10 +1,16 @@
 # Web Security Misconfiguration Scanner
 
-**Current release: Version 4.1**
+**Current release: Version 4.2**
 
 A Python-based, low-impact web security assessment tool for reviewing common web security configurations on **websites you own or are explicitly authorized to assess**.
 
-## Version 4.1 features\n\n- Adds an executive interpretation of the finding distribution.\n- Keeps the TLS certificate heading and details together in the PDF.\n\n## Version 4 features
+## Version 4.1 features\n\n- Adds an executive interpretation of the finding distribution.\n- Keeps the TLS certificate heading and details together in the PDF.\n\n## Version 4.2 features
+
+- Dedicated cover page and visual risk summary.
+- Color-coded severity indicators in PDF findings.
+- TLS certificate status panel with protocol and expiry information.
+
+## Version 4 features
 
 - Professional PDF title and scan metadata (unique scan ID and duration).
 - Color-coded severity badges in HTML findings.
@@ -36,7 +42,7 @@ A Python-based, low-impact web security assessment tool for reviewing common web
 - Reviews cookie attributes: Secure, HttpOnly, and SameSite.
 - Inspects HTTPS certificate subject, issuer, validity dates, and hostname verification.
 - Reports whether the target uses HTTPS and follows redirects (with a bounded redirect count).
-- Exports JSON and standalone HTML reports.
+- Exports JSON, standalone HTML, and PDF reports.
 - Includes remediation guidance for missing or weak controls.
 - Uses a single ordinary GET request; no crawling, fuzzing, exploitation, or brute force.
 
