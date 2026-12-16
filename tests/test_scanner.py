@@ -107,6 +107,23 @@ class ScannerTests(unittest.TestCase):
             self.assertTrue(pdf_path.read_bytes().startswith(b"%PDF"))
             self.assertGreater(pdf_path.stat().st_size, 1000)
 
+    def test_v43_pdf_report_generates_valid_pdf(self):
+        report = {
+            "version": "4.3", "scan_id": "PDFV43TEST", "duration_seconds": 0.42,
+            "generated_at": "2026-01-01T00:00:00+00:00",
+            "requested_url": "https://example.com", "final_url": "https://example.com/",
+            "http_status": 200, "https": True, "redirect_count": 0,
+            "security_headers": [], "cookies": [],
+            "certificate": {"verified": True, "protocol": "TLSv1.3",
+                            "not_after": "Feb 22 23:53:08 2027 GMT", "days_until_expiry": 68},
+            "findings": [], "summary": {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 0},
+            "notes": ["Test report"],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            _, _, pdf_path = write_reports(report, Path(directory))
+            self.assertTrue(pdf_path.read_bytes().startswith(b"%PDF"))
+            self.assertGreater(pdf_path.stat().st_size, 1000)
+
     def test_risk_interpretation_prioritizes_high_findings(self):
         report = {"summary": {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 0}}
         text = risk_interpretation(report)
