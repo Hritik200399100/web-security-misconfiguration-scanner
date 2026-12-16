@@ -1,79 +1,65 @@
 # Web Security Misconfiguration Scanner
 
-**Current release: Version 4.4**
+**Version 4.4** · Python · Defensive web security · JSON / HTML / PDF reporting
 
-A Python-based, low-impact web security assessment tool for reviewing common web security configurations on **websites you own or are explicitly authorized to assess**.
+A lightweight Python tool for reviewing common HTTP security configuration issues on websites you own or have explicit permission to assess. It checks selected security headers, cookie attributes, and HTTPS certificate metadata, then produces timestamped reports with remediation guidance.
 
-## Version 4.1 features\n\n- Adds an executive interpretation of the finding distribution.\n- Keeps the TLS certificate heading and details together in the PDF.\n\n## Version 4.4 features
+> **Use only on systems you own or have written authorization to assess.** This tool is designed for low-impact configuration review, not exploitation or penetration testing.
 
-- Compact two-page PDF layout with reduced table padding and margins.
-- Wider finding-title and recommendation columns to reduce awkward wrapping.
-- Condensed notes and technical sections to avoid a mostly empty final page.
+## Project highlights
 
-## Version 4.3 features
+- **HTTP security headers:** checks Content-Security-Policy (CSP), Strict-Transport-Security (HSTS), X-Content-Type-Options, X-Frame-Options, Referrer-Policy, and Permissions-Policy.
+- **Cookie configuration:** reviews Secure, HttpOnly, and SameSite attributes without storing cookie values in reports.
+- **TLS certificate metadata:** collects certificate subject, issuer, validity dates, and hostname-verification information when a verified HTTPS connection succeeds.
+- **Risk-ranked findings:** assigns severity levels and includes evidence and remediation recommendations.
+- **Multiple report formats:** generates timestamped JSON, standalone HTML, and PDF reports.
+- **Scan history:** appends a summary record to `history.jsonl` in the output directory.
+- **Low-impact behavior:** makes one ordinary GET request; it does not crawl, fuzz, exploit, brute-force, or perform high-volume requests.
 
-- Refined cover page with clearer visual hierarchy and scan metadata.
-- More readable risk summary and severity styling.
-- Redesigned TLS certificate panel with wrapped values to prevent overlap.
+## Version 4.4 report improvements
 
-## Version 4.2 features
+- Refined PDF cover page and scan metadata.
+- Color-coded severity overview and findings.
+- Dedicated TLS certificate status panel with wrapped values.
+- More compact two-page PDF layout and improved technical-table readability.
 
-- Dedicated cover page and visual risk summary.
-- Color-coded severity indicators in PDF findings.
-- TLS certificate status panel with protocol and expiry information.
+## Example report
 
-## Version 4 features
+The scanner prints the target, HTTP status, HTTPS status, finding counts, and generated report paths.
 
-- Professional PDF title and scan metadata (unique scan ID and duration).
-- Color-coded severity badges in HTML findings.
-- PDF footers with page numbers.
+```text
+Target: https://example.com/ | HTTP: 200 | HTTPS: True
+Critical: 0
+High: 1
+Medium: 2
+Low: 3
+Info: 0
+[High] Missing Content-Security-Policy: Header missing.
+JSON report: reports/scan-<timestamp>.json
+HTML report: reports/scan-<timestamp>.html
+PDF report: reports/scan-<timestamp>.pdf
+Scan history: reports/history.jsonl
+```
 
-## Version 3 features
-
-- Exports a PDF report alongside JSON and HTML.
-- Maintains an append-only `reports/history.jsonl` scan history.
-- Uses unique timestamped filenames to avoid overwriting earlier reports.
-
-## Version 2 features
-
-- Severity-ranked findings with remediation guidance.
-- Basic CSP checks for unsafe-inline, unsafe-eval, and wildcard sources.
-- HSTS max-age validation and checks for selected header values.
-- Cookie Secure, HttpOnly, and SameSite attribute review.
-- TLS certificate expiry warnings (when certificate inspection succeeds).
-
-## Features
-
-- Checks common HTTP security headers:
-  - Content-Security-Policy
-  - Strict-Transport-Security
-  - X-Content-Type-Options
-  - X-Frame-Options
-  - Referrer-Policy
-  - Permissions-Policy
-- Reviews cookie attributes: Secure, HttpOnly, and SameSite.
-- Inspects HTTPS certificate subject, issuer, validity dates, and hostname verification.
-- Reports whether the target uses HTTPS and follows redirects (with a bounded redirect count).
-- Exports JSON, standalone HTML, and PDF reports.
-- Includes remediation guidance for missing or weak controls.
-- Uses a single ordinary GET request; no crawling, fuzzing, exploitation, or brute force.
+The counts above are an illustrative example, not a guaranteed result. Findings depend on the target's actual response.
 
 ## Requirements
 
-- Python 3.10+
-- Dependencies listed in `requirements.txt` (Requests and ReportLab)
+- Python 3.10 or newer
+- Dependencies in `requirements.txt` (Requests and ReportLab)
 
 ## Installation
 
 ```bash
 git clone https://github.com/Hritik200399100/web-security-misconfiguration-scanner.git
 cd web-security-misconfiguration-scanner
+
 python -m venv .venv
 ```
 
-Activate the environment:
+Activate the virtual environment:
 
-**Linux / macOS**
+**Kali Linux / Linux / macOS**
 ```bash
 source .venv/bin/activate
 ```
@@ -86,57 +72,62 @@ source .venv/bin/activate
 Install dependencies:
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ## Usage
 
-Scan one authorized URL:
+Scan a single authorized HTTP or HTTPS URL:
 
 ```bash
 python scanner.py https://example.com
 ```
 
-Choose output directory:
+Choose an output directory:
 
 ```bash
 python scanner.py https://example.com --output-dir reports
 ```
 
-Set a request timeout:
+Set the request timeout (allowed range: 1–60 seconds; default: 10):
 
 ```bash
 python scanner.py https://example.com --timeout 15
 ```
 
-The tool writes timestamped JSON, HTML, and PDF reports and appends a summary record to `history.jsonl`.
+Generated files are saved in the selected output directory. Each scan uses timestamped filenames so earlier reports are not overwritten.
 
-## Example output
+## Run the tests
 
-```text
-Target: https://example.com
-HTTP status: 200
-HTTPS: Yes
+Run the automated unit-test suite:
 
-[PASS] X-Content-Type-Options: nosniff
-[WARN] Content-Security-Policy: Header not present
-[PASS] Strict-Transport-Security: max-age=...
-[INFO] Report written to reports/
+```bash
+python -m unittest discover -s tests -v
 ```
 
-Results depend on the target's responses and are not a substitute for a full security assessment.
+**Local validation:** Version 4.4 was tested in Kali Linux; 16 unit tests passed, a scan of `https://example.com` generated JSON, HTML, and PDF reports, and `pdfinfo` reported a two-page PDF. Results can vary with code changes and environment, so rerun the tests after updates.
 
-## Safety and scope
+## What the checks mean
 
-Only scan systems you own or have clear, prior authorization to test. This tool is intentionally designed for non-invasive configuration review. It does not attempt exploitation, authentication bypass, directory discovery, high-volume requests, or denial-of-service testing. Respect the target's rules of engagement and applicable law.
+| Area | What is reviewed |
+|---|---|
+| CSP | Presence and selected potentially weak source directives |
+| HSTS | Presence and minimum `max-age` guidance for HTTPS |
+| Other headers | Presence of selected browser security headers |
+| Cookies | Secure, HttpOnly, and SameSite attributes |
+| TLS | Certificate metadata and verified HTTPS connection |
+| Reporting | Severity, evidence, remediation, and scan metadata |
+
+A missing or weak header is a hardening observation, not proof that an application is exploitable. Review each result in the context of the application's routes, architecture, and threat model.
 
 ## Limitations
 
-- A missing header is a potential hardening gap, not proof of an exploitable vulnerability.
-- Some headers may be appropriate only on particular routes or content types.
-- Cookie flags are assessed from cookies set in the initial response.
-- Certificate checks are performed by the normal TLS verification performed by the HTTP client; certificate metadata is collected only when an HTTPS connection succeeds.
-- The scanner does not crawl the site or test application-specific authorization and input validation.
+- The scanner checks the initial response only; it does not crawl the site.
+- Cookie analysis is limited to cookies set in the initial response.
+- Header suitability can depend on the application and route.
+- TLS metadata is collected only when the HTTPS connection succeeds with normal certificate verification.
+- It does not test authentication, authorization, business logic, input validation, or application-specific vulnerabilities.
+- A successful scan does not certify that a website is secure.
 
 ## Project structure
 
@@ -146,10 +137,16 @@ web-security-misconfiguration-scanner/
 ├── requirements.txt
 ├── tests/
 │   └── test_scanner.py
+├── reports/                 # generated locally; not committed
 ├── .gitignore
+├── LICENSE
 └── README.md
 ```
 
+## Safe-use policy
+
+Only assess systems you own or have clear, prior authorization to test. Follow the applicable scope and rules of engagement. Do not use this tool against third-party systems without permission.
+
 ## Disclaimer
 
-This project is for educational and defensive security purposes. The user is responsible for obtaining authorization and complying with all applicable laws and program policies.
+This project is provided for educational and defensive security purposes. The user is responsible for obtaining authorization and complying with applicable laws and program policies.
