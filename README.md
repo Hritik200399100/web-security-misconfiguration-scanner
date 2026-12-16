@@ -2,6 +2,12 @@
 
 A Python-based, low-impact web security assessment tool for reviewing common web security configurations on **websites you own or are explicitly authorized to assess**.
 
+## Version 3 features
+
+- Exports a PDF report alongside JSON and HTML.
+- Maintains an append-only `reports/history.jsonl` scan history.
+- Uses unique timestamped filenames to avoid overwriting earlier reports.
+
 ## Version 2 features
 
 - Severity-ranked findings with remediation guidance.
@@ -29,7 +35,7 @@ A Python-based, low-impact web security assessment tool for reviewing common web
 ## Requirements
 
 - Python 3.10+
-- Dependencies listed in `requirements.txt`
+- Dependencies listed in `requirements.txt` (Requests and ReportLab)
 
 ## Installation
 
@@ -77,7 +83,7 @@ Set a request timeout:
 python scanner.py https://example.com --timeout 15
 ```
 
-The tool writes timestamped JSON and HTML reports to the selected directory.
+The tool writes timestamped JSON, HTML, and PDF reports and appends a summary record to `history.jsonl`.
 
 ## Example output
 
