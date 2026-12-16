@@ -89,6 +89,24 @@ class ScannerTests(unittest.TestCase):
             self.assertEqual(record["requested_url"], "https://example.com")
 
 
+
+    def test_v42_pdf_report_creates_nonempty_pdf(self):
+        report = {
+            "version": "4.2", "scan_id": "PDFTEST123", "duration_seconds": 0.5,
+            "generated_at": "2026-01-01T00:00:00+00:00",
+            "requested_url": "https://example.com", "final_url": "https://example.com/",
+            "http_status": 200, "https": True, "redirect_count": 0,
+            "security_headers": [], "cookies": [],
+            "certificate": {"verified": True, "protocol": "TLSv1.3",
+                            "not_after": "Feb 22 23:53:08 2027 GMT", "days_until_expiry": 68},
+            "findings": [], "summary": {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Info": 0},
+            "notes": ["Test report"],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            json_path, html_path, pdf_path = write_reports(report, Path(directory))
+            self.assertTrue(pdf_path.read_bytes().startswith(b"%PDF"))
+            self.assertGreater(pdf_path.stat().st_size, 1000)
+
     def test_risk_interpretation_prioritizes_high_findings(self):
         report = {"summary": {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 0}}
         text = risk_interpretation(report)
