@@ -2,6 +2,14 @@
 
 A Python-based, low-impact web security assessment tool for reviewing common web security configurations on **websites you own or are explicitly authorized to assess**.
 
+## Version 2 features
+
+- Severity-ranked findings with remediation guidance.
+- Basic CSP checks for unsafe-inline, unsafe-eval, and wildcard sources.
+- HSTS max-age validation and checks for selected header values.
+- Cookie Secure, HttpOnly, and SameSite attribute review.
+- TLS certificate expiry warnings (when certificate inspection succeeds).
+
 ## Features
 
 - Checks common HTTP security headers:
