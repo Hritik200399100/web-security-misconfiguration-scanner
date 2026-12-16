@@ -107,6 +107,18 @@ python -m unittest discover -s tests -v
 
 **Local validation:** Version 4.4 was tested in Kali Linux; 16 unit tests passed, a scan of `https://example.com` generated JSON, HTML, and PDF reports, and `pdfinfo` reported a two-page PDF. Results can vary with code changes and environment, so rerun the tests after updates.
 
+## Evidence gallery
+
+The screenshots below document a local authorized scan and the automated test run performed in Kali Linux.
+
+### Unit tests and scan output
+
+![Kali Linux terminal showing 16 passing unit tests, an HTTPS scan, and JSON, HTML, and PDF report generation](docs/screenshots/unit-tests-and-scan.jpg)
+
+The captured run shows **16 unit tests passing**, an HTTP 200 response from the example target, and generated JSON, HTML, and PDF report paths. The terminal also shows the PDF page-count check returning **2 pages**.
+
+> The image is terminal evidence from the Version 4.4 validation run. Add a fresh PDF cover-page and technical-page screenshot after capturing the regenerated Version 4.4 PDF if you want the report layout itself displayed here.
+
 ## What the checks mean
 
 | Area | What is reviewed |
