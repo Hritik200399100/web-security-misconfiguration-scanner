@@ -217,7 +217,7 @@ th{{background:#eef2f6}}.muted{{color:#536273}}.badge{{font-weight:700;padding:.
 <p class="muted">Version {version} | Scan ID: {scan_id} | Generated: {generated} | Duration: {duration}s</p>
 <p><b>Requested URL:</b> {requested}<br><b>Final URL:</b> {final}</p>
 <p><b>HTTP status:</b> {status} | <b>HTTPS:</b> {https} | <b>Redirects:</b> {redirects}</p>
-<h2>Finding summary</h2><p>{summary}</p>
+<h2>Finding summary</h2><p>{summary}</p><p><b>Executive interpretation:</b> {interpretation}</p>
 <h2>Findings and remediation</h2><table><tr><th>Severity</th><th>Finding</th><th>Evidence</th><th>Recommendation</th></tr>{finding_rows}</table>
 <h2>Security headers</h2><table><tr><th>Header</th><th>Status</th><th>Observed value</th><th>Recommendation</th></tr>{header_rows}</table>
 <h2>Cookies (values omitted)</h2><table><tr><th>Name</th><th>Secure</th><th>HttpOnly</th><th>SameSite</th><th>Status</th></tr>{cookie_rows}</table>
@@ -278,9 +278,12 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         cookie_rows.append(["No cookies observed","","","",""])
     cookie_table = Table(cookie_rows, colWidths=[42*mm,25*mm,25*mm,35*mm,25*mm], repeatRows=1)
     cookie_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
-    story.extend([cookie_table, Paragraph("TLS certificate", styles["Heading2"]),
-                  Paragraph(xml_escape(json.dumps(report.get("certificate"), indent=2)), styles["Code"]),
-                  Paragraph("Notes", styles["Heading2"])])
+    certificate_text = xml_escape(json.dumps(report.get("certificate"), indent=2))
+    tls_section = KeepTogether([
+        Paragraph("TLS certificate", styles["Heading2"]),
+        Paragraph(certificate_text, styles["Code"]),
+    ])
+    story.extend([cookie_table, tls_section, Paragraph("Notes", styles["Heading2"])])
     story.extend(Paragraph(xml_escape(str(note)), styles["BodyText"]) for note in report["notes"])
     story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.", styles["Italic"]))
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
