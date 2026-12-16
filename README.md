@@ -1,6 +1,14 @@
 # Web Security Misconfiguration Scanner
 
+**Current release: Version 4.0**
+
 A Python-based, low-impact web security assessment tool for reviewing common web security configurations on **websites you own or are explicitly authorized to assess**.
+
+## Version 4 features
+
+- Professional PDF title and scan metadata (unique scan ID and duration).
+- Color-coded severity badges in HTML findings.
+- PDF footers with page numbers.
 
 ## Version 3 features
 
