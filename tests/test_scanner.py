@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import requests
 
-from scanner import _check_headers, _check_cookies, render_html, validate_target, write_reports
+from scanner import _check_headers, _check_cookies, render_html, validate_target, write_reports, risk_interpretation
 
 
 class ScannerTests(unittest.TestCase):
@@ -87,6 +87,17 @@ class ScannerTests(unittest.TestCase):
             self.assertTrue(history_path.exists())
             record = json.loads(history_path.read_text(encoding="utf-8").splitlines()[0])
             self.assertEqual(record["requested_url"], "https://example.com")
+
+
+    def test_risk_interpretation_prioritizes_high_findings(self):
+        report = {"summary": {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 0}}
+        text = risk_interpretation(report)
+        self.assertIn("High-severity", text)
+        self.assertIn("6 potential configuration finding(s)", text)
+
+    def test_risk_interpretation_handles_no_findings(self):
+        report = {"summary": {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Info": 0}}
+        self.assertIn("does not establish", risk_interpretation(report))
 
     def test_html_report_escapes_untrusted_values(self):
         report = {
