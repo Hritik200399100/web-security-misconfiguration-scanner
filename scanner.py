@@ -293,7 +293,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
                 ["CERTIFICATE EXPIRY", certificate.get("not_after", "Unavailable"), "DAYS REMAINING", str(certificate.get("days_until_expiry", "N/A"))]]
     tls_table = Table(tls_rows, colWidths=[32*mm, 58*mm, 30*mm, 58*mm])
     tls_table.setStyle(TableStyle([("BACKGROUND",(0,0),(0,-1),colors.HexColor("#eef2f7")),("BACKGROUND",(2,0),(2,-1),colors.HexColor("#eef2f7")),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),6)]))
-    story.extend([cookie_table, Paragraph("TLS certificate status", styles["Heading2"]), tls_table, Paragraph("Notes", styles["Heading2")])
+    story.extend([cookie_table, Paragraph("TLS certificate status", styles["Heading2"]), tls_table, Paragraph("Notes", styles["Heading2"])])
     story.extend(Paragraph(xml_escape(str(note)), styles["BodyText"]) for note in report["notes"])
     story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.", styles["Italic"]))
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
