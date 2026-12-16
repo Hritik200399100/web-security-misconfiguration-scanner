@@ -202,10 +202,10 @@ def render_html(report: dict[str, Any]) -> str:
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Web Security Scan Report</title>
 <style>
-body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#18212f}
-h1,h2{line-height:1.2}code,pre{background:#f3f5f7;padding:.7rem;border-radius:6px;overflow-wrap:anywhere}
-table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{border:1px solid #d7dce2;padding:.55rem;text-align:left;vertical-align:top}
-th{background:#eef2f6} .muted{color:#536273}
+body{{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#18212f}}
+h1,h2{{line-height:1.2}}code,pre{{background:#f3f5f7;padding:.7rem;border-radius:6px;overflow-wrap:anywhere}}
+table{{border-collapse:collapse;width:100%;margin:1rem 0}}th,td{{border:1px solid #d7dce2;padding:.55rem;text-align:left;vertical-align:top}}
+th{{background:#eef2f6}} .muted{{color:#536273}}
 </style></head><body>
 <h1>Web Security Misconfiguration Scan</h1>
 <p class="muted">Generated: {generated}</p>
