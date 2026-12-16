@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 import requests
 from requests.exceptions import RequestException
 
-USER_AGENT = "WebSecurityMisconfigurationScanner/4.3 (authorized defensive assessment)"
+USER_AGENT = "WebSecurityMisconfigurationScanner/4.4 (authorized defensive assessment)"
 HEADER_GUIDANCE = {
     "Content-Security-Policy": ("High", "Define a restrictive policy; avoid unsafe-inline and unsafe-eval where feasible."),
     "Strict-Transport-Security": ("Medium", "For HTTPS, set a suitable max-age; consider includeSubDomains only after reviewing all subdomains."),
@@ -161,7 +161,7 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     response.close()
     return {
         "scanner": "Web Security Misconfiguration Scanner",
-        "version": "4.3",
+        "version": "4.4",
         "scan_id": scan_id,
         "duration_seconds": round(time.perf_counter() - scan_started, 3),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -249,19 +249,19 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         "Info": colors.HexColor("#475569"),
     }
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="V43CoverTitle", parent=styles["Title"], fontSize=25,
+    styles.add(ParagraphStyle(name="V44CoverTitle", parent=styles["Title"], fontSize=25,
                               leading=31, textColor=navy, alignment=1, spaceAfter=8))
-    styles.add(ParagraphStyle(name="V43Subtitle", parent=styles["Normal"], fontSize=11,
+    styles.add(ParagraphStyle(name="V44Subtitle", parent=styles["Normal"], fontSize=11,
                               leading=16, textColor=colors.HexColor("#64748b"), alignment=1))
-    styles.add(ParagraphStyle(name="V43Cell", parent=styles["BodyText"], fontSize=8,
-                              leading=10, wordWrap="CJK"))
-    styles.add(ParagraphStyle(name="V43Meta", parent=styles["BodyText"], fontSize=9,
+    styles.add(ParagraphStyle(name="V44Cell", parent=styles["BodyText"], fontSize=7.5,
+                              leading=9, wordWrap="CJK"))
+    styles.add(ParagraphStyle(name="V44Meta", parent=styles["BodyText"], fontSize=9,
                               leading=12, wordWrap="CJK"))
     story = [
         Spacer(1, 15*mm),
         Paragraph("WEB SECURITY ASSESSMENT", ParagraphStyle(
-            name="V43Eyebrow", parent=styles["Heading2"], textColor=blue, alignment=1, fontSize=11)),
-        Spacer(1, 5*mm),
+            name="V44Eyebrow", parent=styles["Heading2"], textColor=blue, alignment=1, fontSize=11)),
+        Spacer(1, 3*mm),
         Paragraph("Misconfiguration<br/>Assessment", styles["V43CoverTitle"]),
         Paragraph("Security configuration review", styles["V43Subtitle"]),
         Spacer(1, 14*mm),
@@ -285,7 +285,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     levels = ["Critical", "High", "Medium", "Low", "Info"]
     risk_cells = [[Paragraph("<b>"+level.upper()+"</b><br/><font size='16'>"+
                              str(report["summary"].get(level, 0))+"</font>",
-                             ParagraphStyle(name="V43Risk"+level, parent=styles["V43Meta"],
+                             ParagraphStyle(name="V44Risk"+level, parent=styles["V43Meta"],
                                             textColor=colors.white, alignment=1, leading=19))
                    for level in levels]]
     risk = Table(risk_cells, colWidths=[36*mm]*5, rowHeights=[22*mm])
@@ -312,17 +312,17 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         ])
     if len(findings) == 1:
         findings.append(["Info", "No findings", "", "No findings from these checks."])
-    finding_table = Table(findings, colWidths=[20*mm, 42*mm, 43*mm, 65*mm], repeatRows=1)
+    finding_table = Table(findings, colWidths=[19*mm, 48*mm, 32*mm, 71*mm], repeatRows=1)
     finding_style = [
         ("BACKGROUND",(0,0),(-1,0),navy), ("TEXTCOLOR",(0,0),(-1,0),colors.white),
         ("GRID",(0,0),(-1,-1),0.4,border), ("VALIGN",(0,0),(-1,-1),"TOP"),
         ("LEFTPADDING",(0,0),(-1,-1),5), ("RIGHTPADDING",(0,0),(-1,-1),5),
-        ("TOPPADDING",(0,0),(-1,-1),6), ("BOTTOMPADDING",(0,0),(-1,-1),6),
+        ("TOPPADDING",(0,0),(-1,-1),4), ("BOTTOMPADDING",(0,0),(-1,-1),4),
     ]
     for idx, item in enumerate(report["findings"], start=1):
         finding_style.append(("TEXTCOLOR",(0,idx),(0,idx),severity_colors[item["severity"]]))
     finding_table.setStyle(TableStyle(finding_style))
-    story.extend([finding_table, Spacer(1,5*mm), Paragraph("Security headers", styles["Heading2"])])
+    story.extend([finding_table, Spacer(1,3*mm), Paragraph("Security headers", styles["Heading2"])])
     header_rows = [["Header","Status","Observed value","Recommendation"]]
     for item in report["security_headers"]:
         header_rows.append([Paragraph(xml_escape(str(item[k])), styles["V43Cell"])
@@ -330,7 +330,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     header_table = Table(header_rows, colWidths=[40*mm,18*mm,42*mm,68*mm], repeatRows=1)
     header_table.setStyle(TableStyle([
         ("BACKGROUND",(0,0),(-1,0),pale), ("GRID",(0,0),(-1,-1),0.4,border),
-        ("VALIGN",(0,0),(-1,-1),"TOP"), ("PADDING",(0,0),(-1,-1),5),
+        ("VALIGN",(0,0),(-1,-1),"TOP"), ("PADDING",(0,0),(-1,-1),3),
     ]))
     story.extend([header_table, Spacer(1,5*mm), Paragraph("Cookies (values omitted)", styles["Heading2"])])
     cookie_rows = [["Name","Secure","HttpOnly","SameSite","Status"]]
@@ -358,7 +358,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         ("BACKGROUND",(0,0),(0,-1),pale), ("GRID",(0,0),(-1,-1),0.4,border),
         ("VALIGN",(0,0),(-1,-1),"MIDDLE"), ("LEFTPADDING",(0,0),(-1,-1),7),
         ("RIGHTPADDING",(0,0),(-1,-1),7), ("TOPPADDING",(0,0),(-1,-1),6),
-        ("BOTTOMPADDING",(0,0),(-1,-1),6),
+        ("BOTTOMPADDING",(0,0),(-1,-1),4),
     ]))
     story.extend([Spacer(1,5*mm), KeepTogether([Paragraph("TLS certificate status",styles["Heading2"]),tls_table])])
     if cert.get("error"):
@@ -372,12 +372,12 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         canvas.line(15*mm,12*mm,A4[0]-15*mm,12*mm)
         canvas.setFont("Helvetica",8)
         canvas.setFillColor(colors.HexColor("#64748b"))
-        canvas.drawString(15*mm,8*mm,"Web Security Misconfiguration Scanner v4.3 | Authorized assessment")
+        canvas.drawString(15*mm,8*mm,"Web Security Misconfiguration Scanner v4.4 | Authorized assessment")
         canvas.drawRightString(A4[0]-15*mm,8*mm,f"Page {document.page}")
         canvas.restoreState()
     pdf_path.parent.mkdir(parents=True,exist_ok=True)
     SimpleDocTemplate(str(pdf_path),pagesize=A4,rightMargin=15*mm,leftMargin=15*mm,
-                      topMargin=15*mm,bottomMargin=19*mm).build(story,onFirstPage=footer,onLaterPages=footer)
+                      topMargin=12*mm,bottomMargin=16*mm).build(story,onFirstPage=footer,onLaterPages=footer)
     return pdf_path
 
 
