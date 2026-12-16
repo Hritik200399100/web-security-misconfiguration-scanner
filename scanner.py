@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 import requests
 from requests.exceptions import RequestException
 
-USER_AGENT = "WebSecurityMisconfigurationScanner/4.0 (authorized defensive assessment)"
+USER_AGENT = "WebSecurityMisconfigurationScanner/4.1 (authorized defensive assessment)"
 HEADER_GUIDANCE = {
     "Content-Security-Policy": ("High", "Define a restrictive policy; avoid unsafe-inline and unsafe-eval where feasible."),
     "Strict-Transport-Security": ("Medium", "For HTTPS, set a suitable max-age; consider includeSubDomains only after reviewing all subdomains."),
@@ -161,7 +161,7 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     response.close()
     return {
         "scanner": "Web Security Misconfiguration Scanner",
-        "version": "4.0",
+        "version": "4.1",
         "scan_id": scan_id,
         "duration_seconds": round(time.perf_counter() - scan_started, 3),
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -178,6 +178,20 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     }
 
 
+def risk_interpretation(report: dict[str, Any]) -> str:
+    counts = report["summary"]
+    total = sum(counts.values())
+    if counts.get("Critical", 0):
+        return f"{total} potential configuration finding(s) were identified, including Critical-severity items. Prioritize immediate validation and remediation."
+    if counts.get("High", 0):
+        return f"{total} potential configuration finding(s) were identified, including High-severity items. Prioritize these first, then address remaining hardening opportunities."
+    if counts.get("Medium", 0):
+        return f"{total} potential configuration finding(s) were identified, with no Critical or High items. Review Medium-severity items and plan remaining hardening."
+    if total:
+        return f"{total} low-severity or informational finding(s) were identified. Review them as part of routine security hardening."
+    return "No findings were identified by the checks performed. This does not establish that the website is free of security vulnerabilities."
+
+
 def render_html(report: dict[str, Any]) -> str:
     esc = lambda value: html.escape(str(value))
     header_rows = "".join(
@@ -190,6 +204,7 @@ def render_html(report: dict[str, Any]) -> str:
         f"<tr><td><span class='badge {esc(x['severity'])}'>{esc(x['severity'])}</span></td><td>{esc(x['title'])}</td><td>{esc(x['evidence'])}</td><td>{esc(x['recommendation'])}</td></tr>"
         for x in report["findings"]) or "<tr><td colspan='4'>No findings from these checks.</td></tr>"
     summary = " | ".join(f"{esc(k)}: {esc(v)}" for k, v in report["summary"].items())
+    interpretation = esc(risk_interpretation(report))
     cert = esc(json.dumps(report.get("certificate"), indent=2))
     notes = "".join(f"<li>{esc(x)}</li>" for x in report["notes"])
     template = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -212,7 +227,7 @@ th{{background:#eef2f6}}.muted{{color:#536273}}.badge{{font-weight:700;padding:.
         scan_id=esc(report.get("scan_id", "N/A")), duration=esc(report.get("duration_seconds", "N/A")),
         requested=esc(report["requested_url"]), final=esc(report["final_url"]),
         status=esc(report["http_status"]), https=esc(report["https"]),
-        redirects=esc(report["redirect_count"]), summary=summary, finding_rows=finding_rows,
+        redirects=esc(report["redirect_count"]), summary=summary, interpretation=interpretation, finding_rows=finding_rows,
         header_rows=header_rows, cookie_rows=cookie_rows, certificate=cert, notes=notes)
 
 
@@ -222,7 +237,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
 
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="SmallCell", parent=styles["BodyText"], fontSize=7, leading=8))
@@ -241,7 +256,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     summary_rows = [["Severity", "Count"]] + [[k, str(v)] for k, v in report["summary"].items()]
     summary_table = Table(summary_rows, colWidths=[40 * mm, 25 * mm])
     summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
-    story.extend([summary_table, Paragraph("Findings and remediation", styles["Heading2"])])
+    story.extend([summary_table, Paragraph("Executive interpretation", styles["Heading2"]), Paragraph(xml_escape(risk_interpretation(report)), styles["BodyText"]), Paragraph("Findings and remediation", styles["Heading2"])])
     rows = [["Severity", "Finding", "Evidence", "Recommendation"]]
     for item in report["findings"]:
         rows.append([Paragraph(xml_escape(str(item[k])), styles["SmallCell"]) for k in ("severity","title","evidence","recommendation")])
