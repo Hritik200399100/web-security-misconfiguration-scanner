@@ -128,6 +128,7 @@ class ScannerTests(unittest.TestCase):
         self.assertIn("ABC123", output)
         self.assertIn("1.25", output)
         self.assertIn("badge High", output)
+        self.assertIn("Executive interpretation:", output)
 
 
 if __name__ == "__main__":
