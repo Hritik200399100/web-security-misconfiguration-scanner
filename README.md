@@ -109,7 +109,7 @@ python -m unittest discover -s tests -v
 
 ## Evidence gallery
 
-The screenshots below document a local authorized scan and the automated test run performed in Kali Linux.
+The screenshots below document the Version 4.4 local authorized scan, automated test run, and generated PDF report.
 
 ### Unit tests and scan output
 
@@ -117,7 +117,15 @@ The screenshots below document a local authorized scan and the automated test ru
 
 The captured run shows **16 unit tests passing**, an HTTP 200 response from the example target, and generated JSON, HTML, and PDF report paths. The terminal also shows the PDF page-count check returning **2 pages**.
 
-> The image is terminal evidence from the Version 4.4 validation run. Add a fresh PDF cover-page and technical-page screenshot after capturing the regenerated Version 4.4 PDF if you want the report layout itself displayed here.
+### PDF report — cover and risk overview
+
+![Version 4.4 PDF report cover with scan metadata and severity overview](docs/screenshots/pdf-cover.jpg)
+
+### PDF report — technical assessment details
+
+![Version 4.4 PDF report showing findings, remediation guidance, security-header results, and TLS certificate details](docs/screenshots/pdf-technical-report.jpg)
+
+The two report images show the generated two-page Version 4.4 PDF: page 1 contains scan metadata and the severity summary; page 2 contains findings, remediation recommendations, security-header checks, and TLS certificate information.
 
 ## What the checks mean
 
