@@ -262,17 +262,17 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         Paragraph("WEB SECURITY ASSESSMENT", ParagraphStyle(
             name="V44Eyebrow", parent=styles["Heading2"], textColor=blue, alignment=1, fontSize=11)),
         Spacer(1, 3*mm),
-        Paragraph("Misconfiguration<br/>Assessment", styles["V43CoverTitle"]),
-        Paragraph("Security configuration review", styles["V43Subtitle"]),
+        Paragraph("Misconfiguration<br/>Assessment", styles["V44CoverTitle"]),
+        Paragraph("Security configuration review", styles["V44Subtitle"]),
         Spacer(1, 14*mm),
     ]
     meta_rows = [
-        [Paragraph("<b>SCAN ID</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("scan_id", "N/A"))), styles["V43Cell"]),
-         Paragraph("<b>VERSION</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("version", "N/A"))), styles["V43Cell"])],
-        [Paragraph("<b>GENERATED</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("generated_at", "N/A"))), styles["V43Cell"]),
-         Paragraph("<b>DURATION</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("duration_seconds", "N/A"))) + " sec", styles["V43Cell"])],
-        [Paragraph("<b>TARGET</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("requested_url", "N/A"))), styles["V43Cell"]),
-         Paragraph("<b>HTTP</b>", styles["V43Cell"]), Paragraph(xml_escape(str(report.get("http_status", "N/A"))), styles["V43Cell"])],
+        [Paragraph("<b>SCAN ID</b>", styles["V44Cell"]), Paragraph(xml_escape(str(report.get("scan_id", "N/A"))), styles["V44Cell"]),
+         Paragraph("<b>VERSION</b>", styles["V44Cell"]), Paragraph(xml_escape(str(report.get("version", "N/A"))), styles["V44Cell"])],
+        [Paragraph("<b>GENERATED</b>", styles["V44Cell"]), Paragraph(xml_escape(str(report.get("generated_at", "N/A"))), styles["V44Cell"]),
+         Paragraph("<b>DURATION</b>", styles["V44Cell"]), Paragraph(xml_escape(str(report.get("duration_seconds", "N/A"))) + " sec", styles["V44Cell"])],
+        [Paragraph("<b>TARGET</b>", styles["V44Cell"]), Paragraph(xml_escape(str(report.get("requested_url", "N/A"))), styles["V44Cell"]),
+         Paragraph("<b>HTTP</b>", styles["V44Cell"]), Paragraph(xml_escape(str(report.get("http_status", "N/A"))), styles["V44Cell"])],
     ]
     meta = Table(meta_rows, colWidths=[25*mm, 75*mm, 20*mm, 45*mm])
     meta.setStyle(TableStyle([
@@ -285,7 +285,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     levels = ["Critical", "High", "Medium", "Low", "Info"]
     risk_cells = [[Paragraph("<b>"+level.upper()+"</b><br/><font size='16'>"+
                              str(report["summary"].get(level, 0))+"</font>",
-                             ParagraphStyle(name="V44Risk"+level, parent=styles["V43Meta"],
+                             ParagraphStyle(name="V44Risk"+level, parent=styles["V44Meta"],
                                             textColor=colors.white, alignment=1, leading=19))
                    for level in levels]]
     risk = Table(risk_cells, colWidths=[36*mm]*5, rowHeights=[22*mm])
@@ -294,21 +294,21 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
         risk_commands.append(("BACKGROUND",(idx,0),(idx,0),severity_colors[level]))
     risk.setStyle(TableStyle(risk_commands))
     story.extend([risk, Spacer(1, 10*mm), Paragraph("Executive interpretation", styles["Heading2"]),
-                  Paragraph(xml_escape(risk_interpretation(report)), styles["V43Meta"]),
+                  Paragraph(xml_escape(risk_interpretation(report)), styles["V44Meta"]),
                   Spacer(1, 8*mm),
-                  Paragraph("<b>Scope:</b> One HTTP request, selected response headers and cookies, and TLS certificate metadata where available.", styles["V43Cell"]),
+                  Paragraph("<b>Scope:</b> One HTTP request, selected response headers and cookies, and TLS certificate metadata where available.", styles["V44Cell"]),
                   Spacer(1, 3*mm),
-                  Paragraph("Authorized defensive assessment only. Findings are heuristic and require manual validation.", styles["V43Cell"]),
+                  Paragraph("Authorized defensive assessment only. Findings are heuristic and require manual validation.", styles["V44Cell"]),
                   PageBreak(),
                   Paragraph("Assessment details", styles["Heading1"]),
                   Paragraph("Findings and remediation", styles["Heading2"])])
     findings = [["Severity", "Finding", "Evidence", "Recommendation"]]
     for item in report["findings"]:
         findings.append([
-            Paragraph("<b>"+xml_escape(str(item["severity"]))+"</b>", styles["V43Cell"]),
-            Paragraph(xml_escape(str(item["title"])), styles["V43Cell"]),
-            Paragraph(xml_escape(str(item["evidence"])), styles["V43Cell"]),
-            Paragraph(xml_escape(str(item["recommendation"])), styles["V43Cell"]),
+            Paragraph("<b>"+xml_escape(str(item["severity"]))+"</b>", styles["V44Cell"]),
+            Paragraph(xml_escape(str(item["title"])), styles["V44Cell"]),
+            Paragraph(xml_escape(str(item["evidence"])), styles["V44Cell"]),
+            Paragraph(xml_escape(str(item["recommendation"])), styles["V44Cell"]),
         ])
     if len(findings) == 1:
         findings.append(["Info", "No findings", "", "No findings from these checks."])
@@ -325,7 +325,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     story.extend([finding_table, Spacer(1,3*mm), Paragraph("Security headers", styles["Heading2"])])
     header_rows = [["Header","Status","Observed value","Recommendation"]]
     for item in report["security_headers"]:
-        header_rows.append([Paragraph(xml_escape(str(item[k])), styles["V43Cell"])
+        header_rows.append([Paragraph(xml_escape(str(item[k])), styles["V44Cell"])
                             for k in ("name","status","value","recommendation")])
     header_table = Table(header_rows, colWidths=[40*mm,18*mm,42*mm,68*mm], repeatRows=1)
     header_table.setStyle(TableStyle([
@@ -335,7 +335,7 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     story.extend([header_table, Spacer(1,5*mm), Paragraph("Cookies (values omitted)", styles["Heading2"])])
     cookie_rows = [["Name","Secure","HttpOnly","SameSite","Status"]]
     for item in report["cookies"]:
-        cookie_rows.append([Paragraph(xml_escape(str(item["name"])),styles["V43Cell"]),
+        cookie_rows.append([Paragraph(xml_escape(str(item["name"])),styles["V44Cell"]),
                             str(item["flags"]["Secure"]),str(item["flags"]["HttpOnly"]),
                             xml_escape(str(item["flags"]["SameSite"])),item["status"]])
     if len(cookie_rows) == 1:
@@ -348,10 +348,10 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     cert = report.get("certificate") or {}
     tls_status = "Verified" if cert.get("verified") else ("Not applicable" if not report["https"] else "Inspection failed")
     tls_rows = [
-        [Paragraph("<b>TLS status</b>",styles["V43Cell"]), Paragraph(xml_escape(tls_status),styles["V43Cell"])],
-        [Paragraph("<b>Protocol</b>",styles["V43Cell"]), Paragraph(xml_escape(str(cert.get("protocol","Unavailable"))),styles["V43Cell"])],
-        [Paragraph("<b>Certificate expiry</b>",styles["V43Cell"]), Paragraph(xml_escape(str(cert.get("not_after","Unavailable"))),styles["V43Cell"])],
-        [Paragraph("<b>Days remaining</b>",styles["V43Cell"]), Paragraph(xml_escape(str(cert.get("days_until_expiry","N/A"))),styles["V43Cell"])],
+        [Paragraph("<b>TLS status</b>",styles["V44Cell"]), Paragraph(xml_escape(tls_status),styles["V44Cell"])],
+        [Paragraph("<b>Protocol</b>",styles["V44Cell"]), Paragraph(xml_escape(str(cert.get("protocol","Unavailable"))),styles["V44Cell"])],
+        [Paragraph("<b>Certificate expiry</b>",styles["V44Cell"]), Paragraph(xml_escape(str(cert.get("not_after","Unavailable"))),styles["V44Cell"])],
+        [Paragraph("<b>Days remaining</b>",styles["V44Cell"]), Paragraph(xml_escape(str(cert.get("days_until_expiry","N/A"))),styles["V44Cell"])],
     ]
     tls_table = Table(tls_rows, colWidths=[42*mm,138*mm])
     tls_table.setStyle(TableStyle([
@@ -362,9 +362,9 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     ]))
     story.extend([Spacer(1,5*mm), KeepTogether([Paragraph("TLS certificate status",styles["Heading2"]),tls_table])])
     if cert.get("error"):
-        story.append(Paragraph("Inspection detail: "+xml_escape(str(cert["error"])),styles["V43Cell"]))
+        story.append(Paragraph("Inspection detail: "+xml_escape(str(cert["error"])),styles["V44Cell"]))
     story.extend([Spacer(1,5*mm), Paragraph("Assessment notes and limitations",styles["Heading2"])])
-    story.extend(Paragraph(xml_escape(str(note)),styles["V43Cell"]) for note in report["notes"])
+    story.extend(Paragraph(xml_escape(str(note)),styles["V44Cell"]) for note in report["notes"])
     story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.",styles["Italic"]))
     def footer(canvas, document):
         canvas.saveState()
