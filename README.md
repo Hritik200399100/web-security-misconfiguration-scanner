@@ -1,10 +1,16 @@
 # Web Security Misconfiguration Scanner
 
-**Current release: Version 4.3**
+**Current release: Version 4.4**
 
 A Python-based, low-impact web security assessment tool for reviewing common web security configurations on **websites you own or are explicitly authorized to assess**.
 
-## Version 4.1 features\n\n- Adds an executive interpretation of the finding distribution.\n- Keeps the TLS certificate heading and details together in the PDF.\n\n## Version 4.3 features
+## Version 4.1 features\n\n- Adds an executive interpretation of the finding distribution.\n- Keeps the TLS certificate heading and details together in the PDF.\n\n## Version 4.4 features
+
+- Compact two-page PDF layout with reduced table padding and margins.
+- Wider finding-title and recommendation columns to reduce awkward wrapping.
+- Condensed notes and technical sections to avoid a mostly empty final page.
+
+## Version 4.3 features
 
 - Refined cover page with clearer visual hierarchy and scan metadata.
 - More readable risk summary and severity styling.
