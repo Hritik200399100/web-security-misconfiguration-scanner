@@ -109,7 +109,7 @@ class ScannerTests(unittest.TestCase):
 
     def test_v43_pdf_report_generates_valid_pdf(self):
         report = {
-            "version": "4.3", "scan_id": "PDFV43TEST", "duration_seconds": 0.42,
+            "version": "4.4", "scan_id": "PDFV44TEST", "duration_seconds": 0.42,
             "generated_at": "2026-01-01T00:00:00+00:00",
             "requested_url": "https://example.com", "final_url": "https://example.com/",
             "http_status": 200, "https": True, "redirect_count": 0,
