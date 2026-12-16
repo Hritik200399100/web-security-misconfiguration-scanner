@@ -8,6 +8,8 @@ import json
 import socket
 import ssl
 import sys
+import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
@@ -17,7 +19,7 @@ from urllib.parse import urlparse
 import requests
 from requests.exceptions import RequestException
 
-USER_AGENT = "WebSecurityMisconfigurationScanner/3.0 (authorized defensive assessment)"
+USER_AGENT = "WebSecurityMisconfigurationScanner/4.0 (authorized defensive assessment)"
 HEADER_GUIDANCE = {
     "Content-Security-Policy": ("High", "Define a restrictive policy; avoid unsafe-inline and unsafe-eval where feasible."),
     "Strict-Transport-Security": ("Medium", "For HTTPS, set a suitable max-age; consider includeSubDomains only after reviewing all subdomains."),
@@ -122,6 +124,8 @@ def inspect_certificate(hostname: str, port: int = 443, timeout: float = 5.0) ->
 
 def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     target = validate_target(target)
+    scan_started = time.perf_counter()
+    scan_id = uuid.uuid4().hex[:12].upper()
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT, "Accept": "*/*"})
     try:
@@ -157,7 +161,9 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     response.close()
     return {
         "scanner": "Web Security Misconfiguration Scanner",
-        "version": "3.0",
+        "version": "4.0",
+        "scan_id": scan_id,
+        "duration_seconds": round(time.perf_counter() - scan_started, 3),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "requested_url": target, "final_url": final_url,
         "http_status": response.status_code, "https": is_https,
@@ -181,7 +187,7 @@ def render_html(report: dict[str, Any]) -> str:
         f"<tr><td>{esc(x['name'])}</td><td>{esc(x['flags']['Secure'])}</td><td>{esc(x['flags']['HttpOnly'])}</td><td>{esc(x['flags']['SameSite'])}</td><td>{esc(x['status'])}</td></tr>"
         for x in report["cookies"]) or "<tr><td colspan='5'>No cookies observed.</td></tr>"
     finding_rows = "".join(
-        f"<tr><td>{esc(x['severity'])}</td><td>{esc(x['title'])}</td><td>{esc(x['evidence'])}</td><td>{esc(x['recommendation'])}</td></tr>"
+        f"<tr><td><span class='badge {esc(x['severity'])}'>{esc(x['severity'])}</span></td><td>{esc(x['title'])}</td><td>{esc(x['evidence'])}</td><td>{esc(x['recommendation'])}</td></tr>"
         for x in report["findings"]) or "<tr><td colspan='4'>No findings from these checks.</td></tr>"
     summary = " | ".join(f"{esc(k)}: {esc(v)}" for k, v in report["summary"].items())
     cert = esc(json.dumps(report.get("certificate"), indent=2))
@@ -191,9 +197,9 @@ def render_html(report: dict[str, Any]) -> str:
 body{{font:15px/1.5 system-ui,sans-serif;max-width:1150px;margin:2rem auto;padding:0 1rem;color:#18212f}}
 h1,h2{{line-height:1.2}}pre{{background:#f3f5f7;padding:.7rem;border-radius:6px;overflow-wrap:anywhere}}
 table{{border-collapse:collapse;width:100%;margin:1rem 0}}th,td{{border:1px solid #d7dce2;padding:.55rem;text-align:left;vertical-align:top}}
-th{{background:#eef2f6}}.muted{{color:#536273}}
+th{{background:#eef2f6}}.muted{{color:#536273}}.badge{{font-weight:700;padding:.15rem .45rem;border-radius:4px}}.Critical{{background:#fee2e2;color:#991b1b}}.High{{background:#ffedd5;color:#9a3412}}.Medium{{background:#fef3c7;color:#92400e}}.Low{{background:#dbeafe;color:#1e40af}}.Info{{background:#e5e7eb;color:#374151}}
 </style></head><body><h1>Web Security Misconfiguration Scan</h1>
-<p class="muted">Version {version} | Generated: {generated}</p>
+<p class="muted">Version {version} | Scan ID: {scan_id} | Generated: {generated} | Duration: {duration}s</p>
 <p><b>Requested URL:</b> {requested}<br><b>Final URL:</b> {final}</p>
 <p><b>HTTP status:</b> {status} | <b>HTTPS:</b> {https} | <b>Redirects:</b> {redirects}</p>
 <h2>Finding summary</h2><p>{summary}</p>
@@ -203,6 +209,7 @@ th{{background:#eef2f6}}.muted{{color:#536273}}
 <h2>TLS certificate</h2><pre>{certificate}</pre><h2>Notes</h2><ul>{notes}</ul>
 <p class="muted">Authorized defensive assessment only. Findings require manual validation.</p></body></html>"""
     return template.format(version=esc(report["version"]), generated=esc(report["generated_at"]),
+        scan_id=esc(report.get("scan_id", "N/A")), duration=esc(report.get("duration_seconds", "N/A")),
         requested=esc(report["requested_url"]), final=esc(report["final_url"]),
         status=esc(report["http_status"]), https=esc(report["https"]),
         redirects=esc(report["redirect_count"]), summary=summary, finding_rows=finding_rows,
@@ -220,8 +227,11 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="SmallCell", parent=styles["BodyText"], fontSize=7, leading=8))
     story = [
-        Paragraph("Web Security Misconfiguration Scan", styles["Title"]),
-        Paragraph("Version " + xml_escape(str(report["version"])) + " | " + xml_escape(str(report["generated_at"])), styles["Normal"]),
+        Paragraph("WEB SECURITY", styles["Heading2"]),
+        Paragraph("Misconfiguration Assessment", styles["Title"]),
+        Paragraph("Professional security configuration report", styles["Normal"]),
+        Paragraph("Version " + xml_escape(str(report["version"])) + " | Scan ID: " + xml_escape(str(report.get("scan_id", "N/A"))), styles["Normal"]),
+        Paragraph("Generated: " + xml_escape(str(report["generated_at"])) + " | Duration: " + xml_escape(str(report.get("duration_seconds", "N/A"))) + " seconds", styles["Normal"]),
         Spacer(1, 4 * mm),
         Paragraph("<b>Requested URL:</b> " + xml_escape(str(report["requested_url"])), styles["BodyText"]),
         Paragraph("<b>Final URL:</b> " + xml_escape(str(report["final_url"])), styles["BodyText"]),
@@ -259,7 +269,16 @@ def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
     story.extend(Paragraph(xml_escape(str(note)), styles["BodyText"]) for note in report["notes"])
     story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.", styles["Italic"]))
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    SimpleDocTemplate(str(pdf_path), pagesize=A4, rightMargin=12*mm, leftMargin=12*mm, topMargin=12*mm, bottomMargin=12*mm).build(story)
+    def add_page_footer(canvas, document):
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor("#cbd5e1"))
+        canvas.line(15*mm, 12*mm, A4[0]-15*mm, 12*mm)
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#64748b"))
+        canvas.drawString(15*mm, 8*mm, "Web Security Misconfiguration Scanner | Authorized assessment")
+        canvas.drawRightString(A4[0]-15*mm, 8*mm, f"Page {document.page}")
+        canvas.restoreState()
+    SimpleDocTemplate(str(pdf_path), pagesize=A4, rightMargin=12*mm, leftMargin=12*mm, topMargin=15*mm, bottomMargin=19*mm).build(story, onFirstPage=add_page_footer, onLaterPages=add_page_footer)
     return pdf_path
 
 
