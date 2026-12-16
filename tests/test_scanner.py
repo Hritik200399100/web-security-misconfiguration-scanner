@@ -103,6 +103,21 @@ class ScannerTests(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", output)
         self.assertIn("&lt;script&gt;", output)
 
+    def test_html_report_includes_scan_metadata_and_severity_badge(self):
+        report = {
+            "version": "4.0", "scan_id": "ABC123", "duration_seconds": 1.25,
+            "generated_at": "2026-01-01T00:00:00+00:00",
+            "requested_url": "https://example.com", "final_url": "https://example.com/",
+            "http_status": 200, "https": True, "redirect_count": 0,
+            "security_headers": [], "cookies": [], "certificate": None,
+            "findings": [{"severity": "High", "title": "Example finding", "evidence": "Missing", "recommendation": "Fix it"}],
+            "summary": {"Critical": 0, "High": 1, "Medium": 0, "Low": 0, "Info": 0}, "notes": [],
+        }
+        output = render_html(report)
+        self.assertIn("ABC123", output)
+        self.assertIn("1.25", output)
+        self.assertIn("badge High", output)
+
 
 if __name__ == "__main__":
     unittest.main()
