@@ -10,13 +10,14 @@ import ssl
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 from typing import Any
 from urllib.parse import urlparse
 
 import requests
 from requests.exceptions import RequestException
 
-USER_AGENT = "WebSecurityMisconfigurationScanner/2.0 (authorized defensive assessment)"
+USER_AGENT = "WebSecurityMisconfigurationScanner/3.0 (authorized defensive assessment)"
 HEADER_GUIDANCE = {
     "Content-Security-Policy": ("High", "Define a restrictive policy; avoid unsafe-inline and unsafe-eval where feasible."),
     "Strict-Transport-Security": ("Medium", "For HTTPS, set a suitable max-age; consider includeSubDomains only after reviewing all subdomains."),
@@ -156,7 +157,7 @@ def scan(target: str, timeout: float = 10.0) -> dict[str, Any]:
     response.close()
     return {
         "scanner": "Web Security Misconfiguration Scanner",
-        "version": "2.0",
+        "version": "3.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "requested_url": target, "final_url": final_url,
         "http_status": response.status_code, "https": is_https,
@@ -208,13 +209,77 @@ th{{background:#eef2f6}}.muted{{color:#536273}}
         header_rows=header_rows, cookie_rows=cookie_rows, certificate=cert, notes=notes)
 
 
-def write_reports(report: dict[str, Any], output_dir: Path) -> tuple[Path, Path]:
+def write_pdf_report(report: dict[str, Any], pdf_path: Path) -> Path:
+    """Create a readable PDF report using ReportLab Platypus."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="SmallCell", parent=styles["BodyText"], fontSize=7, leading=8))
+    story = [
+        Paragraph("Web Security Misconfiguration Scan", styles["Title"]),
+        Paragraph("Version " + xml_escape(str(report["version"])) + " | " + xml_escape(str(report["generated_at"])), styles["Normal"]),
+        Spacer(1, 4 * mm),
+        Paragraph("<b>Requested URL:</b> " + xml_escape(str(report["requested_url"])), styles["BodyText"]),
+        Paragraph("<b>Final URL:</b> " + xml_escape(str(report["final_url"])), styles["BodyText"]),
+        Paragraph("<b>HTTP status:</b> " + str(report["http_status"]) + " | <b>HTTPS:</b> " + str(report["https"]), styles["BodyText"]),
+        Paragraph("Finding summary", styles["Heading2"]),
+    ]
+    summary_rows = [["Severity", "Count"]] + [[k, str(v)] for k, v in report["summary"].items()]
+    summary_table = Table(summary_rows, colWidths=[40 * mm, 25 * mm])
+    summary_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
+    story.extend([summary_table, Paragraph("Findings and remediation", styles["Heading2"])])
+    rows = [["Severity", "Finding", "Evidence", "Recommendation"]]
+    for item in report["findings"]:
+        rows.append([Paragraph(xml_escape(str(item[k])), styles["SmallCell"]) for k in ("severity","title","evidence","recommendation")])
+    if len(rows) == 1:
+        rows.append(["Info", "No findings", "", "No findings from these checks."])
+    table = Table(rows, colWidths=[20*mm, 42*mm, 48*mm, 65*mm], repeatRows=1)
+    table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)]))
+    story.extend([table, Paragraph("Security headers", styles["Heading2"])])
+    header_rows = [["Header","Status","Observed value"]]
+    for item in report["security_headers"]:
+        header_rows.append([Paragraph(xml_escape(str(item[k])), styles["SmallCell"]) for k in ("name","status","value")])
+    header_table = Table(header_rows, colWidths=[50*mm, 22*mm, 103*mm], repeatRows=1)
+    header_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("VALIGN",(0,0),(-1,-1),"TOP"),("PADDING",(0,0),(-1,-1),4)]))
+    story.extend([header_table, Paragraph("Cookies (values omitted)", styles["Heading2"])])
+    cookie_rows = [["Name","Secure","HttpOnly","SameSite","Status"]]
+    for item in report["cookies"]:
+        cookie_rows.append([xml_escape(str(item["name"])), str(item["flags"]["Secure"]), str(item["flags"]["HttpOnly"]), xml_escape(str(item["flags"]["SameSite"])), item["status"]])
+    if len(cookie_rows) == 1:
+        cookie_rows.append(["No cookies observed","","","",""])
+    cookie_table = Table(cookie_rows, colWidths=[42*mm,25*mm,25*mm,35*mm,25*mm], repeatRows=1)
+    cookie_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.lightgrey),("GRID",(0,0),(-1,-1),0.4,colors.grey),("PADDING",(0,0),(-1,-1),4)]))
+    story.extend([cookie_table, Paragraph("TLS certificate", styles["Heading2"]),
+                  Paragraph(xml_escape(json.dumps(report.get("certificate"), indent=2)), styles["Code"]),
+                  Paragraph("Notes", styles["Heading2"])])
+    story.extend(Paragraph(xml_escape(str(note)), styles["BodyText"]) for note in report["notes"])
+    story.append(Paragraph("Authorized defensive assessment only. Findings require manual validation.", styles["Italic"]))
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    SimpleDocTemplate(str(pdf_path), pagesize=A4, rightMargin=12*mm, leftMargin=12*mm, topMargin=12*mm, bottomMargin=12*mm).build(story)
+    return pdf_path
+
+
+def write_reports(report: dict[str, Any], output_dir: Path) -> tuple[Path, Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    json_path, html_path = output_dir / f"scan-{stamp}.json", output_dir / f"scan-{stamp}.html"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    json_path = output_dir / f"scan-{stamp}.json"
+    html_path = output_dir / f"scan-{stamp}.html"
+    pdf_path = output_dir / f"scan-{stamp}.pdf"
     json_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     html_path.write_text(render_html(report), encoding="utf-8")
-    return json_path, html_path
+    write_pdf_report(report, pdf_path)
+    history_path = output_dir / "history.jsonl"
+    entry = {"generated_at": report["generated_at"], "requested_url": report["requested_url"],
+             "final_url": report["final_url"], "http_status": report["http_status"],
+             "summary": report["summary"], "json_report": json_path.name,
+             "html_report": html_path.name, "pdf_report": pdf_path.name}
+    with history_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry) + "\n")
+    return json_path, html_path, pdf_path
 
 
 def main() -> int:
@@ -232,8 +297,9 @@ def main() -> int:
             print(f"{level}: {count}")
         for finding in report["findings"]:
             print(f"[{finding['severity']}] {finding['title']}: {finding['evidence']}")
-        json_path, html_path = write_reports(report, args.output_dir)
-        print(f"JSON report: {json_path}\nHTML report: {html_path}")
+        json_path, html_path, pdf_path = write_reports(report, args.output_dir)
+        print(f"JSON report: {json_path}\nHTML report: {html_path}\nPDF report: {pdf_path}")
+        print(f"Scan history: {args.output_dir / 'history.jsonl'}")
         return 0
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
