@@ -20,18 +20,28 @@ class ScannerTests(unittest.TestCase):
             validate_target("https://user:pass@example.com")
 
     def test_missing_headers_are_reported(self):
-        results = _check_headers(requests.structures.CaseInsensitiveDict())
+        results, findings = _check_headers(requests.structures.CaseInsensitiveDict())
         self.assertTrue(all(item["status"] == "WARN" for item in results))
-        self.assertGreaterEqual(len(results), 6)
+        self.assertGreaterEqual(len(findings), 5)
 
     def test_present_header_is_detected_case_insensitively(self):
-        headers = requests.structures.CaseInsensitiveDict({
-            "x-content-type-options": "nosniff"
-        })
-        results = _check_headers(headers)
+        headers = requests.structures.CaseInsensitiveDict({"x-content-type-options": "nosniff"})
+        results, findings = _check_headers(headers)
         item = next(x for x in results if x["name"] == "X-Content-Type-Options")
         self.assertEqual(item["status"], "PASS")
         self.assertEqual(item["value"], "nosniff")
+
+    def test_weak_csp_is_flagged(self):
+        headers = requests.structures.CaseInsensitiveDict({
+            "Content-Security-Policy": "default-src 'self'; script-src 'unsafe-inline'"
+        })
+        results, findings = _check_headers(headers)
+        self.assertTrue(any("Content-Security-Policy" in x["title"] for x in findings))
+
+    def test_short_hsts_max_age_is_flagged(self):
+        headers = requests.structures.CaseInsensitiveDict({"Strict-Transport-Security": "max-age=100"})
+        results, findings = _check_headers(headers, True)
+        self.assertTrue(any("HSTS" in x["title"] for x in findings))
 
     def test_cookie_flags_are_reported_without_values(self):
         response = Mock()
@@ -40,25 +50,30 @@ class ScannerTests(unittest.TestCase):
         cookie.secure = True
         cookie._rest = {"HttpOnly": True, "SameSite": "Lax"}
         response.cookies = [cookie]
-        result = _check_cookies(response)
-        self.assertEqual(result[0]["status"], "PASS")
-        self.assertNotIn("value", result[0])
+        results, findings = _check_cookies(response, True)
+        self.assertEqual(results[0]["status"], "PASS")
+        self.assertNotIn("value", results[0])
+
+    def test_cookie_missing_attributes_creates_finding(self):
+        response = Mock()
+        cookie = Mock()
+        cookie.name = "session"
+        cookie.secure = False
+        cookie._rest = {}
+        response.cookies = [cookie]
+        results, findings = _check_cookies(response, True)
+        self.assertEqual(results[0]["status"], "WARN")
+        self.assertTrue(findings)
 
     def test_html_report_escapes_untrusted_values(self):
         report = {
-            "generated_at": "2026-01-01T00:00:00+00:00",
-            "requested_url": "https://example.com/?q=<script>",
-            "final_url": "https://example.com/",
-            "http_status": 200,
-            "https": True,
-            "redirect_count": 0,
-            "security_headers": [{
-                "name": "Test", "status": "WARN",
-                "value": "<script>alert(1)</script>",
-                "recommendation": "Review <this>"
-            }],
-            "cookies": [],
-            "certificate": None,
+            "version": "2.0", "generated_at": "2026-01-01T00:00:00+00:00",
+            "requested_url": "https://example.com/?q=<script>", "final_url": "https://example.com/",
+            "http_status": 200, "https": True, "redirect_count": 0,
+            "security_headers": [{"name": "Test", "status": "WARN", "value": "<script>alert(1)</script>",
+                                  "recommendation": "Review <this>"}],
+            "cookies": [], "certificate": None, "findings": [],
+            "summary": {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Info": 0},
             "notes": ["Sample note"],
         }
         output = render_html(report)
