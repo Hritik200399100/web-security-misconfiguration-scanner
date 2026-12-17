@@ -1,5 +1,7 @@
 # Web Security Misconfiguration Scanner
 
+[![Python CI](https://github.com/Hritik200399100/web-security-misconfiguration-scanner/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Hritik200399100/web-security-misconfiguration-scanner/actions/workflows/tests.yml)
+
 **Version 4.4** · Python · Defensive web security · JSON / HTML / PDF reporting
 
 A lightweight Python tool for reviewing common HTTP security configuration issues on websites you own or have explicit permission to assess. It checks selected security headers, cookie attributes, and HTTPS certificate metadata, then produces timestamped reports with remediation guidance.
