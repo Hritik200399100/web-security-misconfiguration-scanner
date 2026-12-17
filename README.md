@@ -127,6 +127,27 @@ The captured run shows **16 unit tests passing**, an HTTP 200 response from the 
 
 The two report images show the generated two-page Version 4.4 PDF: page 1 contains scan metadata and the severity summary; page 2 contains findings, remediation recommendations, security-header checks, and TLS certificate information.
 
+## Architecture
+
+The scanner validates an authorized HTTP(S) target, performs a low-impact request, reviews response headers and cookie attributes, optionally inspects TLS certificate metadata for HTTPS, then generates JSON, HTML, and PDF reports plus scan history.
+
+See [docs/architecture.md](docs/architecture.md) for the architecture diagram, processing stages, and scope boundaries.
+
+```mermaid
+flowchart TD
+    A["CLI input"] --> B["Validate URL"]
+    B --> C["One GET request"]
+    C --> D["Final response"]
+    D --> E["Header checks"]
+    D --> F["Cookie checks"]
+    D --> G["TLS inspection (HTTPS)"]
+    E --> H["Findings and severity summary"]
+    F --> H
+    G --> H
+    H --> I["JSON / HTML / PDF reports"]
+    H --> J["history.jsonl"]
+```
+
 ## What the checks mean
 
 | Area | What is reviewed |
